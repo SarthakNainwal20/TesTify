@@ -364,7 +364,8 @@ async function splitBlobAt(blob,ratio){
   return[await mk(0,cut),await mk(cut,bmp.height-cut)];}
 
 /* ============ smart question splitter (layout-aware) ============ */
-const Q_RE=/^(?:(?:Q(?:uestion|ues)?|Que)\s*\.?\s*(\d{1,3})\b|(\d{1,3})\s*(?:[):\]]|\.(?!\d)))/i;
+const NOISE_RE=/@?\s*Team\s*Believ\w*\s*(?:Official|Officia|Offic|Offi|cia|cial)?|Page\s+\d+\s+of\s+\d+|For\s+More\s+Join\s*:\s*@\S+|Rankers\s+Academy\s+JEE|Question\s+me\s+galti\?\s*Report\s*karo?|Pause\s+\d+:\d+(?::\d+)?/gi;
+const Q_RE=/(?:^|\s)(?:(?:Q(?:uestion|ues)?|Que)\s*(?:No\.?)?\s*\.?\s*(\d{1,3})(?:\s*#\d+)?\s*(?:[).:\]]|\b)|(\d{1,3})\s*(?:[):\]]|\.(?!\d)))(?=\s|$)/i;
 const HEAD_RE=/^(?:section\s*[-–:.]?\s*[a-z0-9]{1,3}|part\s*[-–:.]?\s*(?:[a-d]|i{1,3}|iv|[1-4])|physics|chemistry|mathematics|maths)\s*(?:[-–:(].{0,60})?$/i;
 const END_RE=/^(?:answer\s*keys?|solutions?|hints?\s*(?:&|and)\s*solutions?)\s*[:\-–]?$/i;
 function toLines(els){
@@ -374,7 +375,7 @@ function toLines(els){
     if(l&&Math.abs(cy-l.cy)<Math.max(4,.55*Math.min(h,l.h))){l.els.push(e);l.cy=(l.cy*(l.els.length-1)+cy)/l.els.length;}
     else L.push({els:[e],cy,h});}
   return L.map(l=>{l.els.sort((a,b)=>a.x0-b.x0);
-    return{text:l.els.map(e=>e.s).join(' ').replace(/\s+/g,' ').trim(),x0:l.els[0].x0,
+    return{text:l.els.map(e=>e.s).join(' ').replace(NOISE_RE,' ').replace(/\s+/g,' ').trim(),x0:l.els[0].x0,
       x1:Math.max(...l.els.map(e=>e.x1)),y0:Math.min(...l.els.map(e=>e.y0)),y1:Math.max(...l.els.map(e=>e.y1))};});}
 function findGutter(els,W){            // two-column page? returns x of the gap or null
   if(els.length<30)return null;
