@@ -1910,7 +1910,7 @@ window.sb = sb;
 /* ---- poora local data dump / restore ---- */
 async function dumpAll(){
   const ls={};
-  Object.keys(localStorage).forEach(k=>{ if(!/^tf_theme|^theme$|^tf_ai$/.test(k)) ls[k]=localStorage.getItem(k); });
+  Object.keys(localStorage).forEach(k=>{ if(!/^tf_theme|^theme$|^tf_ai$|^sb-/.test(k)) ls[k]=localStorage.getItem(k); });
   const idb={};
   if(indexedDB.databases){
     for(const d of await indexedDB.databases()){
@@ -1936,7 +1936,7 @@ async function dumpAll(){
 }
 async function restoreAll(d){
   if(!d) return;
-  Object.entries(d.ls||{}).forEach(([k,v])=>localStorage.setItem(k,v));
+  Object.entries(d.ls||{}).forEach(([k,v])=>{ if(!/^sb-/.test(k)) localStorage.setItem(k,v); });
   for(const [name,stores] of Object.entries(d.idb||{})){
     await new Promise(res=>{
       const rq=indexedDB.open(name);
