@@ -595,10 +595,19 @@ async function pdfToQuestionBlobs(file,onP,hint){
   let keyLines=[];
   if(stopAt){const P=pages[stopAt.p];keyLines=toLines((P.clean||[]).filter(e=>e.y0>=stopAt.y-2));
     for(let p=stopAt.p+1;p<N;p++){const Q=pages[p];keyLines.push(...toLines(Q.els.filter(e=>!isHF(e,Q.vp.height))));}}
+  const qMap=new Map();
+  for(let i=0;i<out.length;i++){
+    const m=metas[i],b=out[i];
+    if(!m||!m.n)continue;
+    const prev=qMap.get(m.n);
+    if(!prev||b.size>prev.blob.size)qMap.set(m.n,{blob:b,meta:m});
+  }
+  const sorted=[...qMap.entries()].sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+  const sOut=sorted.map(x=>x.blob),sMetas=sorted.map(x=>x.meta);
   const key=readKeyBlock(keyLines);
-  out.meta=metas;out.key=key;out.jumps=jumps;out.mode='text';out.usedOCR=usedOCR;
-  inferTypes(out);
-  return out;}
+  sOut.meta=sMetas;sOut.key=key;sOut.jumps=jumps;sOut.mode='text';sOut.usedOCR=usedOCR;
+  inferTypes(sOut);
+  return sOut;}
 
 /* ============ AI answer solver (optional - your own API key) ============ */
 const aiCfg=()=>{try{return JSON.parse(localStorage.tf_ai||'{}')}catch{return{}}};
