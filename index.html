@@ -566,9 +566,9 @@ async function pdfToQuestionBlobs(file,onP,hint){
         if(t.length<70&&(m=t.match(SUBJ_RE))){ev.push({k:'subj',y:l.y0,v:normSubj(m[1])});sectionSeen=true;continue;}
         if(t.length<60&&(m=t.match(SEC_RE))){ev.push({k:'sec',y:l.y0,v:secLabel(m)});sectionSeen=true;continue;}
         if(l.x0<=lm+tol&&(m=t.match(COMMON_RE))){ev.push({k:'common',y:l.y0,from:+m[1],to:+m[2]});continue;}
-        const mq=t.match(Q_RE),n=mq&&l.x0<=lm+tol?+(mq[1]||mq[2]):0;
-        if(n&&(n===expect||(n===1&&sectionSeen)||(n>expect&&n<=expect+2&&!sectionSeen))){
-          if(n>expect&&!(n===1&&sectionSeen))jumps++;
+       const mq=t.match(Q_RE),n=mq&&l.x0<=lm+tol?+(mq[1]||mq[2]):0;
+        if(n>=1&&n<=90){
+          if(n!==expect&&!(n===1&&sectionSeen))jumps++;
           ev.push({k:'q',y:l.y0,n});expect=n+1;sectionSeen=false;}}
       const adj=y=>{let t=y;for(let k=0;k<3;k++){const im=P.imgs.find(r=>r.y0<t-1&&r.y1>t+3&&r.x1>sx0&&r.x0<sx1&&r.y1-r.y0<300);if(!im)break;t=im.y0;}return gapAt(cv,sx0,sx1,t);};   // inline formula pictures that start above the first text line
       const cutY=ev.map(e=>adj(e.y)),firstY=ev.length?cutY[0]:bot;
