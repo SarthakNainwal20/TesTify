@@ -608,7 +608,7 @@ function aiSettings(){return new Promise(res=>{const c=aiCfg(),m=document.create
     <p class="hint" style="margin:0">Uses your own API key. It stays on this device only (not included in cloud backup). Gemini has a free tier at aistudio.google.com/apikey.</p>
     <label class="hint">Provider</label><select id="aiP"><option value="gemini">Google Gemini</option><option value="claude">Anthropic Claude</option></select>
     <label class="hint">API key</label><input id="aiK" type="password" placeholder="paste your key">
-    <label class="hint">Model (optional)</label><input id="aiM" placeholder="gemini-2.5-flash  /  claude-sonnet-5-5">
+    <label class="hint">Model (optional)</label><input id="aiM" placeholder="gemini-3.5-flash-lite  /  claude-sonnet-5-5">
     <div class="row" style="margin-top:6px"><div class="spacer"></div><button class="btn" id="aiNo">Cancel</button><button class="btn primary" id="aiOk">Save</button></div></div>`;
   document.body.appendChild(m);$('#aiP',m).value=c.provider||'gemini';$('#aiK',m).value=c.key||'';$('#aiM',m).value=c.model||'';
   $('#aiNo',m).onclick=()=>{m.remove();res(null);};
