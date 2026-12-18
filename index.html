@@ -971,7 +971,7 @@ async function renderBuilder(existing){
     <h1>${existing?'Edit test':'New test'}</h1>
     <p class="sub">PDF ka har page = ek question image.</p>
     <div class="card" style="padding:15px;display:grid;gap:11px;grid-template-columns:2fr 1fr 110px 90px 90px 90px">
-      <label><span class="lb">Test name</span><input id="bName" value="${esc(draft.name)}" placeholder="QPT-05"></label>
+      <label><span class="lb">Test name</span><input id="bName" value="${esc(draft.name)}" placeholder="Enter Test Name"></label>
       <label><span class="lb">Paper type</span><select id="bType">
         ${['J(M)','J(A)','NEET','Other'].map(x=>`<option ${draft.paperType===x?'selected':''}>${x}</option>`).join('')}</select></label>
       <label><span class="lb">Duration (min)</span><input type="number" id="bDur" value="${draft.durationMin}"></label>
