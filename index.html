@@ -861,6 +861,7 @@ async function go(view,opts={}){state.view=view;state.opts=opts;
   document.body.classList.toggle('in-exam',view==='exam');
   window.scrollTo(0,0);
   if(view==='home')return renderHome();
+  if(view==='modules')return renderModules();
   if(view==='reports')return renderReports();
   if(view==='about')return renderAbout();
   if(view==='builder')return renderBuilder(opts.test);
