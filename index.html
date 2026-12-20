@@ -1495,7 +1495,7 @@ async function renderReview(hid,index){
     $('#revPal').onclick=e=>{const b=e.target.closest('[data-i]');if(b){i=+b.dataset.i;paint();}};}
   paint();}
 
-  /* ============ MODULES LIBRARY (Google Drive) ============ */
+/* ============ MODULES LIBRARY (Google Drive) ============ */
 const MOD_KEY='tf_modules_v1';
 const DEFAULT_MODS={
   rootUrl:'https://drive.google.com/drive/folders/1AI-Ecz8YP8VyMO6dpI9E7F1ehLwUQZKt',
@@ -1531,7 +1531,7 @@ async function syncModulesFromDrive(data,onStatus){
   if(!data.apiKey)throw new Error('Paste your Google Drive API key in Drive Setup first.');
   const q=async(parentId,onlyFolders)=>{
     const mime=onlyFolders?"and mimeType='application/vnd.google-apps.folder'":"and trashed=false";
-    const url=`https://www.googleapis.com/drive/v3/files?q='${parentId}'+in+parents+${encodeURIComponent(mime)}&fields=files(id,name,mimeType,webViewLink)&pageSize=200&orderBy=name&key=${encodeURIComponent(data.apiKey)}`;
+    const url=`https://www.googleapis.com/drive/v3/files?q='${parentId}'+in+parents+${encodeURIComponent(mime)}&fields=files(id,name,mimeType,webViewLink,createdTime)&pageSize=200&orderBy=createdTime&key=${encodeURIComponent(data.apiKey)}`;
     const r=await fetch(url);const j=await r.json();
     if(!r.ok)throw new Error((j.error&&j.error.message)||('Drive API HTTP '+r.status));
     return j.files||[];
@@ -1547,21 +1547,26 @@ async function syncModulesFromDrive(data,onStatus){
   const nextSubjects=[];
   for(const sf of subjFolders){
     onStatus?.(`Scanning ${sf.name}…`);
-    const chFolders=await q(sf.id,true);
-    const chapters=[];
-    for(const cf of chFolders){
-      const items=await q(cf.id,false);
-      const pdfs=items.filter(f=>f.mimeType==='application/pdf'||/\.pdf$/i.test(f.name)).map(f=>({
-        id:f.id,title:f.name.replace(/\.pdf$/i,''),url:f.webViewLink||`https://drive.google.com/file/d/${f.id}/view`
-      }));
-      chapters.push({id:cf.id,name:cf.name,folderUrl:`https://drive.google.com/drive/folders/${cf.id}`,pdfs});
-    }
-    const directItems=await q(sf.id,false);
-    const directPdfs=directItems.filter(f=>f.mimeType==='application/pdf'||/\.pdf$/i.test(f.name));
-    if(directPdfs.length){
-      chapters.unshift({id:sf.id+'_direct',name:'General / All Chapters',folderUrl:`https://drive.google.com/drive/folders/${sf.id}`,
-        pdfs:directPdfs.map(f=>({id:f.id,title:f.name.replace(/\.pdf$/i,''),url:f.webViewLink||`https://drive.google.com/file/d/${f.id}/view`}))});
-    }
+    const prevSubj=(data.subjects||[]).find(s=>s.id===sf.id||s.name.toLowerCase()===sf.name.toLowerCase());
+    const prevOrder=new Map(((prevSubj&&prevSubj.chapters)||[]).map((c,idx)=>[c.id,idx]));
+
+    const items=await q(sf.id,false);
+    const files=items.filter(f=>f.mimeType==='application/pdf'||/\.pdf$/i.test(f.name));
+
+    // Keep previously synced chapters in their exact existing order; append newly uploaded files at the end in upload order
+    files.sort((a,b)=>{
+      const pa=prevOrder.has(a.id)?prevOrder.get(a.id):1e9;
+      const pb=prevOrder.has(b.id)?prevOrder.get(b.id):1e9;
+      if(pa!==pb)return pa-pb;
+      return String(a.createdTime||'').localeCompare(String(b.createdTime||''));
+    });
+
+    const chapters=files.map(f=>({
+      id:f.id,
+      name:f.name.replace(/\.pdf$/i,''),
+      url:f.webViewLink||`https://drive.google.com/file/d/${f.id}/view`
+    }));
+
     nextSubjects.push({id:sf.id,name:sf.name,folderUrl:`https://drive.google.com/drive/folders/${sf.id}`,chapters});
   }
   data.subjects=nextSubjects;
@@ -1575,12 +1580,8 @@ async function renderModules(){
     const sObj=data.subjects.find(s=>s.id===activeSubj)||data.subjects[0];
     if(sObj)activeSubj=sObj.id;
     const totalChapters=data.subjects.reduce((a,s)=>a+s.chapters.length,0);
-    const totalPdfs=data.subjects.reduce((a,s)=>a+s.chapters.reduce((b,c)=>b+c.pdfs.length,0),0);
-    const filtered=(sObj?sObj.chapters:[]).filter(ch=>{
-      if(!query)return true;
-      const q=query.toLowerCase();
-      return ch.name.toLowerCase().includes(q)||ch.pdfs.some(p=>p.title.toLowerCase().includes(q));
-    });
+    const allChapters=(sObj?sObj.chapters:[]).map((ch,idx)=>({...ch,num:idx+1}));
+    const filtered=allChapters.filter(ch=>!query||ch.name.toLowerCase().includes(query.toLowerCase()));
     shell(`
       <div class="row" style="flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:6px">
         <div>
@@ -1602,43 +1603,31 @@ async function renderModules(){
       </div>
 
       <div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:14px">
-        <input type="search" id="modSearch" value="${esc(query)}" placeholder="Search chapters or PDFs in ${esc(sObj?sObj.name:'subject')}…" style="flex:1;min-width:220px">
+        <input type="search" id="modSearch" value="${esc(query)}" placeholder="Search chapters in ${esc(sObj?sObj.name:'subject')}…" style="flex:1;min-width:220px">
         ${sObj&&sObj.folderUrl?`<a class="btn soft sm" href="${esc(driveOpenUrl(sObj.folderUrl))}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">📁 ${esc(sObj.name)} Folder ↗</a>`:''}
         <button class="btn sm" id="modAddCh">＋ Add Chapter</button>
-        <span class="chip mut">${totalChapters} Chapters · ${totalPdfs} PDFs</span>
+        <span class="chip mut">${totalChapters} Chapters</span>
       </div>
 
       <div id="modSyncStat" class="hint" style="margin-bottom:10px;display:none"></div>
 
       ${sObj?`
-        <div class="grid">
-          ${filtered.length?filtered.map((ch,ci)=>`
-            <div class="card tcard" style="justify-content:space-between">
-              <div>
-                <div class="row" style="align-items:flex-start;gap:8px">
-                  <span class="chip" style="flex:none">Ch ${String(ci+1).padStart(2,'0')}</span>
-                  <div style="font-weight:750;font-size:15.5px;line-height:1.35;flex:1">${esc(ch.name)}</div>
-                  <button class="btn ghost sm" data-delch="${esc(ch.id)}" title="Remove chapter" style="padding:4px 8px;color:var(--muted)">✕</button>
-                </div>
-                <div style="margin-top:12px;display:grid;gap:7px">
-                  ${ch.pdfs.length?ch.pdfs.map(pdf=>`
-                    <a class="btn soft sm" href="${esc(driveOpenUrl(pdf.url))}" target="_blank" rel="noopener noreferrer"
-                       style="justify-content:space-between;width:100%;text-decoration:none;border-radius:12px!important">
-                      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📄 ${esc(pdf.title)}</span>
-                      <span style="font-size:11.5px;opacity:.75;flex:none">Open ↗</span>
-                    </a>`).join('')
-                  :`<div class="hint" style="padding:6px 0">No PDFs added yet.</div>`}
-                </div>
-              </div>
-              <div class="row" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)">
-                <button class="btn ghost sm" data-addpdf="${esc(ch.id)}">＋ Add PDF link</button>
-                <div class="spacer"></div>
-                ${ch.folderUrl?`<a class="btn ghost sm" href="${esc(driveOpenUrl(ch.folderUrl))}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Folder ↗</a>`:''}
-              </div>
-            </div>`).join('')
-          :`<div class="card empty" style="grid-column:1/-1">
+        <div style="display:grid;gap:10px;max-width:860px">
+          ${filtered.length?filtered.map(ch=>{
+            const targetUrl=ch.url||(ch.pdfs&&ch.pdfs[0]&&ch.pdfs[0].url)||'#';
+            return `
+            <div class="card" style="padding:14px 18px;display:flex;align-items:center;gap:14px">
+              <span class="chip" style="flex:none">Ch ${String(ch.num).padStart(2,'0')}</span>
+              <a href="${esc(driveOpenUrl(targetUrl))}" target="_blank" rel="noopener noreferrer"
+                 style="flex:1;min-width:0;font-weight:750;font-size:16px;line-height:1.35;color:inherit;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+                ${esc(ch.name)}
+              </a>
+              <button class="btn ghost sm" data-delch="${esc(ch.id)}" title="Remove chapter" style="padding:4px 8px;color:var(--muted);flex:none">✕</button>
+            </div>`;
+          }).join('')
+          :`<div class="card empty">
               No chapters in <b>${esc(sObj.name)}</b> yet.<br>
-              <span class="hint">Click <b>⚙ Drive Setup</b> + <b>⟳ Sync from Drive</b> to auto-load your Drive folders, or tap <b>＋ Add Chapter</b>.</span>
+              <span class="hint">Upload PDFs into your <b>${esc(sObj.name)}</b> folder on Google Drive and click <b>⟳ Sync from Drive</b>.</span>
             </div>`}
         </div>`
       :`<div class="card empty">Click <b>＋ Subject</b> to create your first subject.</div>`}
@@ -1659,10 +1648,8 @@ async function renderModules(){
       const m=document.createElement('div');m.className='modal';
       m.innerHTML=`<div class="box" style="max-width:440px;display:grid;gap:10px">
         <h2 style="margin:0">Add Chapter — ${esc(sObj.name)}</h2>
-        <label><span class="lb">Chapter name</span><input id="mcName" placeholder="e.g. Electrostatics"></label>
-        <label><span class="lb">Module PDF title</span><input id="mcPdfT" placeholder="e.g. Sheet + Exercise 1-4"></label>
+        <label><span class="lb">Chapter / File name</span><input id="mcName" placeholder="e.g. Units and Dimensions"></label>
         <label><span class="lb">Google Drive PDF link</span><input id="mcPdfU" placeholder="https://drive.google.com/file/d/.../view"></label>
-        <label><span class="lb">Chapter folder link (optional)</span><input id="mcFol" placeholder="https://drive.google.com/drive/folders/..."></label>
         <div class="row" style="margin-top:6px"><div class="spacer"></div>
           <button class="btn ghost" id="mcNo">Cancel</button>
           <button class="btn primary" id="mcOk">Add Chapter</button></div></div>`;
@@ -1671,23 +1658,12 @@ async function renderModules(){
       $('#mcOk',m).onclick=()=>{
         const cname=$('#mcName',m).value.trim();
         if(!cname)return toast('Enter chapter name');
-        const ptitle=$('#mcPdfT',m).value.trim()||cname+' Module';
         const purl=$('#mcPdfU',m).value.trim();
-        const fol=$('#mcFol',m).value.trim();
-        const pdfs=purl?[{id:uid(),title:ptitle,url:purl}]:[];
-        sObj.chapters.push({id:uid(),name:cname,folderUrl:fol,pdfs});
+        if(!purl)return toast('Paste Google Drive PDF link');
+        sObj.chapters.push({id:uid(),name:cname,url:purl});
         saveMods(data);m.remove();paint();toast('Chapter added');
       };
     };
-
-    $$('[data-addpdf]').forEach(b=>b.onclick=()=>{
-      const ch=sObj.chapters.find(c=>c.id===b.dataset.addpdf);if(!ch)return;
-      const url=prompt(`Paste Google Drive PDF link for "${ch.name}":`);
-      if(!url||!url.trim())return;
-      const title=prompt('PDF Title (e.g. Theory + Ex-1, PYQs):',`${ch.name} - Part ${ch.pdfs.length+1}`)||`${ch.name} PDF`;
-      ch.pdfs.push({id:uid(),title:title.trim(),url:url.trim()});
-      saveMods(data);paint();toast('PDF link added');
-    });
 
     $$('[data-delch]').forEach(b=>b.onclick=()=>{
       if(!confirm('Remove this chapter from the list? (Nothing is deleted from your Google Drive)'))return;
@@ -1721,7 +1697,8 @@ async function renderModules(){
       const st=$('#modSyncStat');st.style.display='block';st.textContent='Connecting to Google Drive…';
       try{
         await syncModulesFromDrive(data,msg=>st.textContent=msg);
-        st.style.display='none';activeSubj=(data.subjects[0]&&data.subjects[0].id)||'';
+        st.style.display='none';
+        if(!data.subjects.some(s=>s.id===activeSubj))activeSubj=(data.subjects[0]&&data.subjects[0].id)||'';
         paint();toast('Modules synced from Drive');
       }catch(e){st.textContent='Sync error: '+e.message;toast('Sync failed');}
     };
