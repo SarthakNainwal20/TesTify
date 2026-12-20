@@ -1495,6 +1495,250 @@ async function renderReview(hid,index){
     $('#revPal').onclick=e=>{const b=e.target.closest('[data-i]');if(b){i=+b.dataset.i;paint();}};}
   paint();}
 
+/* ============ LECTURES LIBRARY ============ */
+const LEC_KEY='tf_lectures_v1';
+const DEFAULT_LECS={
+  activeBatch:'pray27',
+  batches:[
+    {
+      id:'pray27',
+      name:'Prayas JEE All India Rank 2027',
+      portalUrl:'https://pww.sarkarkiiresult.online/study/',
+      subjects:[
+        {id:'phy',name:'Physics',chapters:[]},
+        {id:'math',name:'Maths',chapters:[]},
+        {id:'ioc',name:'IOC',chapters:[]},
+        {id:'pc',name:'PC',chapters:[]},
+        {id:'oc',name:'OC',chapters:[]}
+      ]
+    },
+    {
+      id:'pray26',
+      name:'Prayas JEE All India Rank 2026',
+      portalUrl:'https://pww.sarkarkiiresult.online/study/batches/6a2953059a3d637468c5b3bd',
+      subjects:[
+        {id:'phy',name:'Physics',chapters:[]},
+        {id:'math',name:'Maths',chapters:[]},
+        {id:'ioc',name:'IOC',chapters:[]},
+        {id:'pc',name:'PC',chapters:[]},
+        {id:'oc',name:'OC',chapters:[]}
+      ]
+    }
+  ]
+};
+function loadLecs(){
+  try{const d=JSON.parse(localStorage.getItem(LEC_KEY)||'null');if(d&&Array.isArray(d.batches)&&d.batches.length)return d;}catch{}
+  return structuredClone(DEFAULT_LECS);
+}
+function saveLecs(d){
+  localStorage.setItem(LEC_KEY,JSON.stringify(d));
+}
+function toEmbedUrl(raw){
+  const u=String(raw||'').trim();
+  const yt=u.match(/(?:youtube\.com\/(?:watch\?v=|live\/|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+  if(yt)return{type:'iframe',src:`https://www.youtube.com/embed/${yt[1]}?autoplay=1&rel=0`};
+  const gd=u.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{15,})/);
+  if(gd)return{type:'iframe',src:`https://drive.google.com/file/d/${gd[1]}/preview`};
+  if(/\.mp4(\?|$)/i.test(u))return{type:'video',src:u};
+  return{type:'external',src:u};
+}
+function renderLectures(){
+  const data=loadLecs();
+  let batchId=data.activeBatch||(data.batches[0]&&data.batches[0].id)||'';
+  let subjId=state.opts.lecSubj||'phy';
+  let openChId=state.opts.lecCh||'';
+  let playing=null; // {chName, lec}
+  let query='';
+
+  function paint(){
+    const bObj=data.batches.find(b=>b.id===batchId)||data.batches[0];
+    if(bObj){batchId=bObj.id;data.activeBatch=batchId;}
+    const sObj=(bObj&&bObj.subjects.find(s=>s.id===subjId))||(bObj&&bObj.subjects[0]);
+    if(sObj)subjId=sObj.id;
+
+    const chapters=(sObj?sObj.chapters:[]).filter(ch=>{
+      if(!query)return true;
+      const q=query.toLowerCase();
+      return ch.name.toLowerCase().includes(q)||(ch.lectures||[]).some(l=>l.title.toLowerCase().includes(q));
+    });
+
+    const embed=playing?toEmbedUrl(playing.lec.url):null;
+
+    shell(`
+      <div class="row" style="flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:8px">
+        <div>
+          <h1>Lectures</h1>
+          <p class="sub" style="margin:0">Select batch, subject &amp; chapter to watch lectures.</p>
+        </div>
+        <div class="spacer"></div>
+        <select id="lecBatchSel" style="min-width:250px;font-weight:700;padding:8px 12px;border-radius:10px">
+          ${data.batches.map(b=>`<option value="${esc(b.id)}" ${b.id===batchId?'selected':''}>${esc(b.name)}</option>`).join('')}
+        </select>
+        <button class="btn sm" id="lecAddBatch">＋ Batch</button>
+        <button class="btn sm" id="lecImportJson">⇄ Import / Export</button>
+        ${bObj&&bObj.portalUrl?`<a class="btn soft sm" href="${esc(bObj.portalUrl)}" target="_blank" rel="noopener noreferrer">↗ Batch Portal</a>`:''}
+      </div>
+
+      ${playing?`
+        <div class="card" style="padding:14px;margin:14px 0;max-width:960px">
+          <div class="row" style="gap:10px;margin-bottom:10px;flex-wrap:wrap">
+            <span class="chip">${esc(playing.chName)}</span>
+            <b style="font-size:15px;flex:1;min-width:200px">${esc(playing.lec.title)}</b>
+            <a class="btn soft sm" href="${esc(playing.lec.url)}" target="_blank" rel="noopener noreferrer">Open in New Tab ↗</a>
+            <button class="btn ghost sm" id="lecClosePlayer">✕ Close Player</button>
+          </div>
+          ${embed.type==='iframe'?`
+            <div style="position:relative;padding-top:56.25%;border-radius:10px;overflow:hidden;background:#000">
+              <iframe src="${esc(embed.src)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen
+                style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>
+            </div>`:''}
+          ${embed.type==='video'?`
+            <video src="${esc(embed.src)}" controls autoplay style="width:100%;max-height:540px;border-radius:10px;background:#000"></video>`:''}
+          ${embed.type==='external'?`
+            <div class="card empty" style="padding:24px">
+              This lecture uses an external batch player link.<br>
+              <a class="btn primary sm" href="${esc(embed.src)}" target="_blank" rel="noopener noreferrer" style="margin-top:10px;display:inline-flex">▶ Launch Lecture in Player Tab ↗</a>
+            </div>`:''}
+        </div>`:''}
+
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin:14px 0">
+        ${(bObj?bObj.subjects:[]).map(s=>`
+          <button class="tab ${s.id===subjId?'on':''}" data-lsub="${esc(s.id)}">
+            ${esc(s.name)} <span style="opacity:.72;font-size:12px">(${s.chapters.length})</span>
+          </button>`).join('')}
+      </div>
+
+      <div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:14px">
+        <input type="search" id="lecSearch" value="${esc(query)}" placeholder="Search chapters or lectures in ${esc(sObj?sObj.name:'subject')}…" style="flex:1;min-width:220px">
+        <button class="btn primary sm" id="lecAddCh">＋ Add Chapter</button>
+      </div>
+
+      <div style="display:grid;gap:10px;max-width:960px">
+        ${chapters.length?chapters.map((ch,ci)=>{
+          const isOpen=openChId===ch.id||!!query;
+          const lecs=ch.lectures||[];
+          const doneCount=lecs.filter(l=>l.done).length;
+          return `
+          <div class="card" style="padding:14px 18px">
+            <div class="row" style="gap:12px;cursor:pointer" data-togglech="${esc(ch.id)}">
+              <span class="chip">Ch ${String(ci+1).padStart(2,'0')}</span>
+              <b style="font-size:16px;flex:1">${esc(ch.name)}</b>
+              <span class="chip mut">${doneCount}/${lecs.length} Done</span>
+              <button class="btn soft sm" data-addlec="${esc(ch.id)}">＋ Lecture</button>
+              <button class="btn ghost sm" data-dellecch="${esc(ch.id)}" style="padding:4px 8px;color:var(--muted)">✕</button>
+            </div>
+            ${isOpen?`
+              <div style="display:grid;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08)">
+                ${lecs.length?lecs.map((lec,li)=>`
+                  <div class="row" style="gap:10px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.03)">
+                    <input type="checkbox" data-donelec="${esc(ch.id)}:${esc(lec.id)}" ${lec.done?'checked':''} title="Mark completed">
+                    <span class="chip mut" style="font-size:11px">Lec ${String(li+1).padStart(2,'0')}</span>
+                    <button class="btn ghost sm" data-playlec="${esc(ch.id)}:${esc(lec.id)}"
+                      style="flex:1;justify-content:flex-start;text-align:left;font-weight:650;font-size:14px;padding:4px 6px">
+                      ▶ ${esc(lec.title)}
+                    </button>
+                    ${lec.note?`<span class="hint" style="font-size:12px">${esc(lec.note)}</span>`:''}
+                    <button class="btn ghost sm" data-dellec="${esc(ch.id)}:${esc(lec.id)}" style="padding:2px 6px;color:var(--muted)">✕</button>
+                  </div>`).join('')
+                :`<div class="hint">No lectures added yet — click <b>＋ Lecture</b> to add lecture links.</div>`}
+              </div>`:''}
+          </div>`;
+        }).join('')
+        :`<div class="card empty">
+            No chapters in <b>${esc(sObj?sObj.name:'this subject')}</b> yet.<br>
+            <span class="hint">Click <b>＋ Add Chapter</b> to build your chapter &amp; lecture playlist.</span>
+          </div>`}
+      </div>
+    `,'lectures');
+
+    $('#lecBatchSel').onchange=e=>{batchId=e.target.value;data.activeBatch=batchId;playing=null;saveLecs(data);paint();};
+    $$('[data-lsub]').forEach(b=>b.onclick=()=>{subjId=b.dataset.lsub;state.opts.lecSubj=subjId;playing=null;paint();});
+    $('#lecSearch').oninput=e=>{query=e.target.value;paint();const inp=$('#lecSearch');inp.focus();inp.setSelectionRange(query.length,query.length);};
+    if($('#lecClosePlayer'))$('#lecClosePlayer').onclick=()=>{playing=null;paint();};
+
+    $$('[data-togglech]').forEach(row=>row.onclick=e=>{
+      if(e.target.closest('button'))return;
+      openChId=(openChId===row.dataset.togglech)?'':row.dataset.togglech;
+      state.opts.lecCh=openChId;paint();
+    });
+
+    $('#lecAddBatch').onclick=()=>{
+      const name=prompt('New Batch Name (e.g. Prayas JEE AIR 2027):');
+      if(!name||!name.trim())return;
+      const portalUrl=prompt('Batch URL (optional):','')||'';
+      const id=uid();
+      data.batches.push({
+        id,name:name.trim(),portalUrl:portalUrl.trim(),
+        subjects:['Physics','Maths','IOC','PC','OC'].map(n=>({id:n.toLowerCase(),name:n,chapters:[]}))
+      });
+      batchId=id;data.activeBatch=id;saveLecs(data);paint();toast('Batch added');
+    };
+
+    $('#lecAddCh').onclick=()=>{
+      if(!sObj)return;
+      const name=prompt(`Chapter name in ${sObj.name}:`);
+      if(!name||!name.trim())return;
+      const cid=uid();
+      sObj.chapters.push({id:cid,name:name.trim(),lectures:[]});
+      openChId=cid;saveLecs(data);paint();toast('Chapter added');
+    };
+
+    $$('[data-addlec]').forEach(b=>b.onclick=e=>{
+      e.stopPropagation();
+      const ch=sObj.chapters.find(c=>c.id===b.dataset.addlec);if(!ch)return;
+      const title=prompt(`Lecture heading for ${ch.name} (e.g. Lec 01 - Kinematics Basics):`);
+      if(!title||!title.trim())return;
+      const url=prompt('Lecture URL (YouTube, Google Drive video, .mp4, or batch lecture link):');
+      if(!url||!url.trim())return;
+      const note=prompt('Teacher / tag (optional, e.g. Rajwant Sir):','')||'';
+      ch.lectures.push({id:uid(),title:title.trim(),url:url.trim(),note:note.trim(),done:false});
+      openChId=ch.id;saveLecs(data);paint();toast('Lecture added');
+    });
+
+    $$('[data-playlec]').forEach(b=>b.onclick=()=>{
+      const [cid,lid]=b.dataset.playlec.split(':');
+      const ch=sObj.chapters.find(c=>c.id===cid);
+      const lec=ch&&ch.lectures.find(l=>l.id===lid);
+      if(lec){playing={chName:ch.name,lec};paint();window.scrollTo({top:0,behavior:'smooth'});}
+    });
+
+    $$('[data-donelec]').forEach(cb=>cb.onchange=()=>{
+      const [cid,lid]=cb.dataset.donelec.split(':');
+      const ch=sObj.chapters.find(c=>c.id===cid);
+      const lec=ch&&ch.lectures.find(l=>l.id===lid);
+      if(lec){lec.done=cb.checked;saveLecs(data);paint();}
+    });
+
+    $$('[data-dellec]').forEach(b=>b.onclick=()=>{
+      const [cid,lid]=b.dataset.dellec.split(':');
+      const ch=sObj.chapters.find(c=>c.id===cid);if(!ch)return;
+      ch.lectures=ch.lectures.filter(l=>l.id!==lid);saveLecs(data);paint();
+    });
+
+    $$('[data-dellecch]').forEach(b=>b.onclick=e=>{
+      e.stopPropagation();
+      if(!confirm('Delete this chapter and its lectures?'))return;
+      sObj.chapters=sObj.chapters.filter(c=>c.id!==b.dataset.dellecch);saveLecs(data);paint();
+    });
+
+    $('#lecImportJson').onclick=()=>{
+      const txt=prompt('Paste Batch JSON to import (or leave blank & click OK to copy current JSON to clipboard):','');
+      if(txt===null)return;
+      if(!txt.trim()){
+        navigator.clipboard?.writeText(JSON.stringify(data,null,2));
+        return toast('Current Lectures JSON copied to clipboard');
+      }
+      try{
+        const parsed=JSON.parse(txt);
+        if(!parsed||!Array.isArray(parsed.batches))throw new Error('Invalid format');
+        localStorage.setItem(LEC_KEY,JSON.stringify(parsed));
+        paint();toast('Batches imported');
+      }catch(err){toast('Invalid JSON: '+err.message);}
+    };
+  }
+  paint();
+}
+
 /* ============ MODULES LIBRARY (Google Drive) ============ */
 const MOD_KEY='tf_modules_v1';
 const DEFAULT_MODS={
