@@ -2085,7 +2085,7 @@ function makeClient(base,key,ref){
   function refresh(s){
     if(refreshing)return refreshing;
     refreshing=(async()=>{try{const n=norm(await http('POST','/auth/v1/token?grant_type=refresh_token',{body:{refresh_token:s.refresh_token}}));save(n);emit('TOKEN_REFRESHED',n);return n;}
-      catch(e){if(e.status>=400&&e.status<500){try{localStorage.removeItem(SK);}catch(x){}emit('SIGNED_OUT',null);return null;}throw e;}
+     catch(e){if(e.status===401&&!/^\s*</.test(e.message||'')){try{localStorage.removeItem(SK);}catch(x){}emit('SIGNED_OUT',null);return null;}throw e;}
       finally{refreshing=null;}})();
     return refreshing;}
   async function session(){
