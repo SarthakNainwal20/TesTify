@@ -2378,9 +2378,7 @@ if(sb)sb.auth.onAuthStateChange((event,session)=>{
   chip.style.display='none';
   if(event==='SIGNED_OUT'){syncReady=false;setTimeout(showGate,0);}
 });
-setInterval(()=>window.tfBackupNow(true), 120000);      // auto-backup every 2 min (only once sync is ready)
-window.addEventListener('beforeunload',()=>window.tfBackupNow(true));
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')window.tfBackupNow(true);});
+setInterval(()=>window.tfBackupNow(true), 1800000);     // auto-backup every 30 min instead of 2 min')window.tfBackupNow(true);});
 
 /* ---- first-open check ---- */
 (async()=>{
