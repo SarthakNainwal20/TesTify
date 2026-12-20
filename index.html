@@ -862,6 +862,7 @@ async function go(view,opts={}){state.view=view;state.opts=opts;
   window.scrollTo(0,0);
   if(view==='home')return renderHome();
   if(view==='modules')return renderModules();
+  if(view==='lectures')return renderLectures();
   if(view==='reports')return renderReports();
   if(view==='about')return renderAbout();
   if(view==='builder')return renderBuilder(opts.test);
@@ -880,7 +881,7 @@ function shell(inner,nav){
     <button class="btn sm" data-act="prof">👤 ${esc(p.student.split(' ')[0])}</button>
     <button class="btn sm" data-act="theme" aria-label="Toggle light/dark theme" title="Light / dark"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor"/></svg></button></div>
     ${nav?`<div class="navs noprint">
-    ${[['home','Test Series'],['modules','Modules'],['reports','Performance'],['about','About']].map(([k,l])=>`<button class="nav ${nav===k?'on':''}" data-nav="${k}">${l}</button>`).join('')}
+   ${[['home','Test Series'],['modules','Modules'],['lectures','Lectures'],['reports','Performance'],['about','About']].map(([k,l])=>`<button class="nav ${nav===k?'on':''}" data-nav="${k}">${l}</button>`).join('')}
   </div>`:''}
 
   <div class="wrap view">${inner}</div>`;
