@@ -1514,7 +1514,7 @@ function loadMods(){
 }
 function saveMods(d){
   localStorage.setItem(MOD_KEY,JSON.stringify(d));
-  try{window.tfBackupNow?.(true);}catch{}
+  
 }
 const driveIdFromUrl=u=>{
   const m=String(u||'').match(/(?:\/folders\/|\/file\/d\/|[?&]id=)([a-zA-Z0-9_-]{15,})/);
