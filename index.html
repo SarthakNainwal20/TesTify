@@ -862,7 +862,7 @@ async function go(view,opts={}){state.view=view;state.opts=opts;
   window.scrollTo(0,0);
   if(view==='home')return renderHome();
   if(view==='modules')return renderModules();
-  if(view==='lectures')return renderLectures();
+ 
   if(view==='reports')return renderReports();
   if(view==='about')return renderAbout();
   if(view==='builder')return renderBuilder(opts.test);
@@ -881,7 +881,7 @@ function shell(inner,nav){
     <button class="btn sm" data-act="prof">👤 ${esc(p.student.split(' ')[0])}</button>
     <button class="btn sm" data-act="theme" aria-label="Toggle light/dark theme" title="Light / dark"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor"/></svg></button></div>
     ${nav?`<div class="navs noprint">
-   ${[['home','Test Series'],['modules','Modules'],['lectures','Lectures'],['reports','Performance'],['about','About']].map(([k,l])=>`<button class="nav ${nav===k?'on':''}" data-nav="${k}">${l}</button>`).join('')}
+  ${[['home','Test Series'],['modules','Modules'],['reports','Performance'],['about','About']].map(([k,l])=>`<button class="nav ${nav===k?'on':''}" data-nav="${k}">${l}</button>`).join('')}
   </div>`:''}
 
   <div class="wrap view">${inner}</div>`;
@@ -1496,141 +1496,7 @@ async function renderReview(hid,index){
     $('#revPal').onclick=e=>{const b=e.target.closest('[data-i]');if(b){i=+b.dataset.i;paint();}};}
   paint();}
 
-/* ============ LECTURES LIBRARY (Direct Batch / Subject Mode) ============ */
-const LEC_KEY='tf_lectures_v2';
-const DEFAULT_LECS={
-  activeBatch:'pray27',
-  batches:[
-    {
-      id:'pray27',
-      name:'Prayas JEE AIR 2027',
-      url:'https://pww.sarkarkiiresult.online/study/batches/6a2953059a3d637468c5b3bd',
-      subjects:[
-        {id:'phy',name:'(AIR) Physics',url:'https://pww.sarkarkiiresult.online/study/batches/6a2953059a3d637468c5b3bd'},
-        {id:'pc',name:'(AIR) Physical Chemistry',url:'https://pww.sarkarkiiresult.online/study/batches/6a2953059a3d637468c5b3bd'},
-        {id:'oc',name:'(AIR) Organic Chemistry',url:'https://pww.sarkarkiiresult.online/study/batches/6a2953059a3d637468c5b3bd'},
-        {id:'ioc',name:'(AIR) Inorganic Chemistry',url:'https://pww.sarkarkiiresult.online/study/batches/6a2953059a3d637468c5b3bd'},
-        {id:'math',name:'(AIR) Maths',url:'https://pww.sarkarkiiresult.online/study/batches/6a2953059a3d637468c5b3bd'}
-      ]
-    },
-    {
-      id:'all',
-      name:'All Batches Portal',
-      url:'https://pww.sarkarkiiresult.online/study/',
-      subjects:[]
-    }
-  ]
-};
-function loadLecs(){
-  try{const d=JSON.parse(localStorage.getItem(LEC_KEY)||'null');if(d&&Array.isArray(d.batches)&&d.batches.length)return d;}catch{}
-  return structuredClone(DEFAULT_LECS);
-}
-function saveLecs(d){localStorage.setItem(LEC_KEY,JSON.stringify(d));}
-function toPlayerSrc(raw){
-  const u=String(raw||'').trim();
-  const yt=u.match(/(?:youtube\.com\/(?:watch\?v=|live\/|embed\/|playlist\?list=)|youtu\.be\/)([a-zA-Z0-9_-]{11,})/);
-  if(yt){
-    return u.includes('list=')
-      ? `https://www.youtube.com/embed/videoseries?list=${yt[1]}`
-      : `https://www.youtube.com/embed/${yt[1]}?autoplay=1&rel=0`;
-  }
-  const gd=u.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{15,})/);
-  if(gd)return `https://drive.google.com/file/d/${gd[1]}/preview`;
-  return u;
-}
-function renderLectures(){
-  const data=loadLecs();
-  let batchId=data.activeBatch||data.batches[0].id;
-  let activeUrl='';
-  let activeTitle='';
 
-  function paint(){
-    const bObj=data.batches.find(b=>b.id===batchId)||data.batches[0];
-    batchId=bObj.id;data.activeBatch=batchId;
-    if(!activeUrl){activeUrl=bObj.url;activeTitle=bObj.name;}
-    const frameSrc=toPlayerSrc(activeUrl);
-
-    shell(`
-      <div class="row" style="flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:12px">
-        <div>
-          <h1>Lectures</h1>
-          <p class="sub" style="margin:0">Pick a batch or subject — no manual chapter entry needed.</p>
-        </div>
-        <div class="spacer"></div>
-        <select id="lecBatchSel" style="min-width:250px;font-weight:700;padding:8px 12px;border-radius:10px">
-          ${data.batches.map(b=>`<option value="${esc(b.id)}" ${b.id===batchId?'selected':''}>${esc(b.name)}</option>`).join('')}
-        </select>
-        <button class="btn primary sm" id="lecAddBatch">＋ Add Batch</button>
-        <button class="btn soft sm" id="lecAddSubj">＋ Add Subject Link</button>
-        <button class="btn ghost sm" id="lecDelBatch" style="color:var(--muted)">✕</button>
-      </div>
-
-      ${bObj.subjects&&bObj.subjects.length?`
-        <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:14px">
-          <button class="tab ${activeUrl===bObj.url?'on':''}" data-lopen="${esc(bObj.url)}" data-ltitle="${esc(bObj.name)}">All Subjects</button>
-          ${bObj.subjects.map(s=>`
-            <button class="tab ${activeUrl===s.url&&activeTitle===s.name?'on':''}" data-lopen="${esc(s.url)}" data-ltitle="${esc(s.name)}">
-              ${esc(s.name)}
-            </button>`).join('')}
-        </div>`:''}
-
-      <div class="card" style="padding:12px;max-width:1120px">
-        <div class="row" style="gap:10px;margin-bottom:10px;flex-wrap:wrap">
-          <span class="chip">${esc(bObj.name)}</span>
-          <b style="font-size:15px;flex:1">${esc(activeTitle)}</b>
-          <button class="btn soft sm" id="lecEditUrl">✎ Change Link</button>
-          <a class="btn primary sm" href="${esc(activeUrl)}" target="_blank" rel="noopener noreferrer">Open Fullscreen Tab ↗</a>
-        </div>
-        <div style="position:relative;height:74vh;min-height:480px;border-radius:10px;overflow:hidden;background:#070a12;border:1px solid rgba(255,255,255,.08)">
-          <iframe src="${esc(frameSrc)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen
-            style="width:100%;height:100%;border:0"></iframe>
-        </div>
-        <p class="hint" style="margin:8px 0 0">If the external site blocks embedded frames on your browser, click <b>Open Fullscreen Tab ↗</b> at the top-right.</p>
-      </div>
-    `,'lectures');
-
-    $('#lecBatchSel').onchange=e=>{batchId=e.target.value;activeUrl='';saveLecs(data);paint();};
-    $$('[data-lopen]').forEach(b=>b.onclick=()=>{activeUrl=b.dataset.lopen;activeTitle=b.dataset.ltitle;paint();});
-
-    $('#lecAddBatch').onclick=()=>{
-      const name=prompt('Batch Name (e.g. Prayas JEE AIR 2026):');
-      if(!name||!name.trim())return;
-      const url=prompt('Paste Batch URL (or YouTube playlist / Drive folder link):','https://pww.sarkarkiiresult.online/study/batches/');
-      if(!url||!url.trim())return;
-      const id=uid();
-      data.batches.push({id,name:name.trim(),url:url.trim(),subjects:[]});
-      batchId=id;activeUrl='';saveLecs(data);paint();toast('Batch added');
-    };
-
-    $('#lecAddSubj').onclick=()=>{
-      const name=prompt('Subject Name (e.g. Physics, Organic Chemistry):');
-      if(!name||!name.trim())return;
-      const url=prompt(`Paste ${name.trim()} URL (subject page or YouTube playlist link):`,bObj.url);
-      if(!url||!url.trim())return;
-      bObj.subjects=bObj.subjects||[];
-      bObj.subjects.push({id:uid(),name:name.trim(),url:url.trim()});
-      activeUrl=url.trim();activeTitle=name.trim();
-      saveLecs(data);paint();toast('Subject added');
-    };
-
-    $('#lecEditUrl').onclick=()=>{
-      const next=prompt(`Update URL for ${activeTitle}:`,activeUrl);
-      if(!next||!next.trim())return;
-      if(activeUrl===bObj.url)bObj.url=next.trim();
-      const s=(bObj.subjects||[]).find(x=>x.name===activeTitle);
-      if(s)s.url=next.trim();
-      activeUrl=next.trim();saveLecs(data);paint();toast('Link updated');
-    };
-
-    $('#lecDelBatch').onclick=()=>{
-      if(data.batches.length<=1)return toast('Keep at least one batch');
-      if(!confirm(`Remove "${bObj.name}" from dropdown?`))return;
-      data.batches=data.batches.filter(b=>b.id!==batchId);
-      batchId=data.batches[0].id;activeUrl='';saveLecs(data);paint();
-    };
-  }
-  paint();
-}
 /* ============ MODULES LIBRARY (Google Drive) ============ */
 const MOD_KEY='tf_modules_v1';
 const DEFAULT_MODS={
