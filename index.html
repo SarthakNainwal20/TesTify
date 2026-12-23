@@ -1619,13 +1619,15 @@ async function renderModules(){
         <div style="display:grid;gap:10px;max-width:860px">
           ${filtered.length?filtered.map(ch=>{
             const targetUrl=ch.url||(ch.pdfs&&ch.pdfs[0]&&ch.pdfs[0].url)||'#';
+           const fid=driveIdFromUrl(targetUrl);
+            const prevUrl=fid?`https://drive.google.com/file/d/${fid}/preview`:driveOpenUrl(targetUrl);
             return `
             <div class="card" style="padding:14px 18px;display:flex;align-items:center;gap:14px">
               <span class="chip" style="flex:none">Ch ${String(ch.num).padStart(2,'0')}</span>
-              <a href="${esc(driveOpenUrl(targetUrl))}" target="_blank" rel="noopener noreferrer"
-                 style="flex:1;min-width:0;font-weight:750;font-size:16px;line-height:1.35;color:inherit;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+              <button class="btn ghost sm" data-openpdf="${esc(prevUrl)}" data-pdfname="${esc(ch.name)}"
+                 style="flex:1;min-width:0;justify-content:flex-start;text-align:left;font-weight:750;font-size:16px;line-height:1.35;padding:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
                 ${esc(ch.name)}
-              </a>
+              </button>
               <button class="btn ghost sm" data-delch="${esc(ch.id)}" title="Remove chapter" style="padding:4px 8px;color:var(--muted);flex:none">✕</button>
             </div>`;
           }).join('')
