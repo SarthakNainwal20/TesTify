@@ -1676,16 +1676,7 @@ async function renderModules(){
       sObj.chapters=sObj.chapters.filter(c=>c.id!==b.dataset.delch);
       saveMods(data);paint();toast('Removed');
     });
- $$('[data-openpdf]').forEach(b=>b.onclick=()=>{
-      const m=document.createElement('div');m.className='modal';
-      m.innerHTML=`<div class="box" style="width:94vw;max-width:1100px;height:88vh;display:flex;flex-direction:column;gap:8px;padding:12px">
-        <div class="row"><b style="flex:1">${esc(b.dataset.pdfname)}</b>
-          <button class="btn ghost sm" id="pdfX">✕ Close</button></div>
-        <iframe src="${esc(b.dataset.openpdf)}" style="flex:1;width:100%;border:0;border-radius:8px;background:#111"></iframe>
-      </div>`;
-      document.body.appendChild(m);
-      $('#pdfX',m).onclick=()=>m.remove();
-    });
+ 
     
     $('#modCfg').onclick=()=>{
       const m=document.createElement('div');m.className='modal';
