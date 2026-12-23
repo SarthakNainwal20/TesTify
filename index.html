@@ -1499,6 +1499,7 @@ async function renderReview(hid,index){
 
 /* ============ MODULES LIBRARY (Google Drive) ============ */
 const MOD_KEY='tf_modules_v1';
+const DRIVE_EMAIL='srthknawal@gmail.com'; // <-- Verify spelling: srthknawal@gmail.com vs srthknainwal@gmail.com
 const DEFAULT_MODS={
   rootUrl:'https://drive.google.com/drive/folders/1AI-Ecz8YP8VyMO6dpI9E7F1ehLwUQZKt',
   apiKey:'',
@@ -1516,7 +1517,6 @@ function loadMods(){
 }
 function saveMods(d){
   localStorage.setItem(MOD_KEY,JSON.stringify(d));
-  
 }
 const driveIdFromUrl=u=>{
   const m=String(u||'').match(/(?:\/folders\/|\/file\/d\/|[?&]id=)([a-zA-Z0-9_-]{15,})/);
@@ -1524,8 +1524,11 @@ const driveIdFromUrl=u=>{
 };
 const driveOpenUrl=u=>{
   const id=driveIdFromUrl(u);
+  const auth=`?authuser=${encodeURIComponent(DRIVE_EMAIL)}`;
   if(!id)return String(u||'').trim();
-  return /\/folders\//.test(u)?`https://drive.google.com/drive/folders/${id}`:`https://drive.google.com/file/d/${id}/view`;
+  return /\/folders\//.test(u)
+    ?`https://drive.google.com/drive/folders/${id}${auth}`
+    :`https://drive.google.com/file/d/${id}/view${auth}`;
 };
 async function syncModulesFromDrive(data,onStatus){
   const rootId=driveIdFromUrl(data.rootUrl);
@@ -1555,7 +1558,6 @@ async function syncModulesFromDrive(data,onStatus){
     const items=await q(sf.id,false);
     const files=items.filter(f=>f.mimeType==='application/pdf'||/\.pdf$/i.test(f.name));
 
-    // Keep previously synced chapters in their exact existing order; append newly uploaded files at the end in upload order
     files.sort((a,b)=>{
       const pa=prevOrder.has(a.id)?prevOrder.get(a.id):1e9;
       const pb=prevOrder.has(b.id)?prevOrder.get(b.id):1e9;
@@ -1566,7 +1568,7 @@ async function syncModulesFromDrive(data,onStatus){
     const chapters=files.map(f=>({
       id:f.id,
       name:f.name.replace(/\.pdf$/i,''),
-      url:f.webViewLink||`https://drive.google.com/file/d/${f.id}/view`
+      url:`https://drive.google.com/file/d/${f.id}/view`
     }));
 
     nextSubjects.push({id:sf.id,name:sf.name,folderUrl:`https://drive.google.com/drive/folders/${sf.id}`,chapters});
@@ -1588,7 +1590,7 @@ async function renderModules(){
       <div class="row" style="flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:6px">
         <div>
           <h1>Modules</h1>
-          <p class="sub" style="margin:0">Study material &amp; chapter PDFs — opens directly in Google Drive.</p>
+          <p class="sub" style="margin:0">Study material &amp; chapter PDFs — opens directly in Google Drive (${esc(DRIVE_EMAIL)}).</p>
         </div>
         <div class="spacer"></div>
         ${data.rootUrl?`<a class="btn soft sm" href="${esc(driveOpenUrl(data.rootUrl))}" target="_blank" rel="noopener noreferrer">↗ Open Modules Drive</a>`:''}
